@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.2",
+  "phase_labels": {
+    "setup": "电台编组",
+    "encrypt": "加密发报",
+    "decode": "队内解密",
+    "intercept": "监听拦截",
+    "final_words": "决胜猜词",
+    "over": "电台收报"
+  },
+  "rules_guide": {
+    "title": "谍报风云 · 电台手册",
+    "sections": [
+      {
+        "heading": "编组与词板",
+        "paragraphs": [
+          "4 至 10 人组成黑、白两队，每队至少两人。首席可按座次交错分队，也可随机均分。每队在私密底牌里看自己的四个关键词，编号 1、2、3、4，整局固定。",
+          "每队随机选出首轮加密员，以后按本队座次轮换。每轮各抽一张代码盘，三位数字互不相同，只有本队加密员能查看。本轮结束归还代码盘，下轮可能再抽到相同的码。"
+        ]
+      },
+      {
+        "heading": "发报",
+        "paragraphs": [
+          "看代码，依次为对应词各写一条与含义相关的线索。例如词板上 2 号为海洋、4 号为钢琴、1 号为沙漠，代码为 241，可以报“潮汐、踏板、驼铃”。不要用谐音、字形、编号或队内暗号。",
+          "三条线索须各不相同，不能照抄本队关键词，也不能复用本队以前的线索。没有线索时可以发送空电报；该版本不设发报沙漏。首轮只有队友在揭码前收到本队线索，第二轮起两队均可监听。"
+        ]
+      },
+      {
+        "heading": "解密、拦截与签认",
+        "paragraphs": [
+          "本队发报后，队友按线索次序各点一个号码，再确认提交。加密员不能参加本队解密。从第二轮开始，收到敌台电报即可尝试猜对方的代码，拦截时本队加密员也参与。两队都封盘后才揭晓答案。",
+          "队内第一位签署者提出答案，后续队员可以签认桌上的提案，也可以改提新答案。修改会清除旧签名，所有合资格队员须对同一答案签认。待签者可以在阵营频道给当前提案留一条意见。加密员要等本队解密封盘后才能发言。监听簿把以前的线索按正确编号归档。"
+        ]
+      },
+      {
+        "heading": "如何记分",
+        "paragraphs": [
+          "先判拦截。若对方猜中你方的完整代码，对方获得一枚拦截标记，这份电报不再判本队解密失误。若对方未拦截成功或是首轮，本队解密猜错则得一枚失误标记。",
+          "集齐两枚拦截标记即胜，两枚失误即负。同轮出现冲突，或已到第八轮，先比较各自的拦截数减失误数。仍相同则两队秘密按位置猜对方四词，全员签认后一起揭晓。按位置与原词完全一致的个数比较，再相同即平局。"
+        ]
+      }
+    ]
+  },
+  "components": [
+    {
+      "component": "row"
+    },
+    {
+      "component": "table_scene"
+    },
+    {
+      "component": "action_bar"
+    },
+    {
+      "component": "secret_drawer"
+    },
+    {
+      "component": "clue_card_grid"
+    }
+  ],
+  "assets": {
+    "cover": "assets/cover.webp",
+    "table": "assets/table.webp",
+    "images": {
+      "black-123": "assets/black-123.webp",
+      "black-124": "assets/black-124.webp",
+      "black-132": "assets/black-132.webp",
+      "black-134": "assets/black-134.webp",
+      "black-142": "assets/black-142.webp",
+      "black-143": "assets/black-143.webp",
+      "black-213": "assets/black-213.webp",
+      "black-214": "assets/black-214.webp",
+      "black-231": "assets/black-231.webp",
+      "black-234": "assets/black-234.webp",
+      "black-241": "assets/black-241.webp",
+      "black-243": "assets/black-243.webp",
+      "black-312": "assets/black-312.webp",
+      "black-314": "assets/black-314.webp",
+      "black-321": "assets/black-321.webp",
+      "black-324": "assets/black-324.webp",
+      "black-341": "assets/black-341.webp",
+      "black-342": "assets/black-342.webp",
+      "black-412": "assets/black-412.webp",
+      "black-413": "assets/black-413.webp",
+      "black-421": "assets/black-421.webp",
+      "black-423": "assets/black-423.webp",
+      "black-431": "assets/black-431.webp",
+      "black-432": "assets/black-432.webp",
+      "black-back": "assets/black-back.webp",
+      "black-station": "assets/black-station.webp",
+      "dial-1": "assets/dial-1.webp",
+      "dial-2": "assets/dial-2.webp",
+      "dial-3": "assets/dial-3.webp",
+      "dial-4": "assets/dial-4.webp",
+      "interception": "assets/interception.webp",
+      "miss": "assets/miss.webp",
+      "white-123": "assets/white-123.webp",
+      "white-124": "assets/white-124.webp",
+      "white-132": "assets/white-132.webp",
+      "white-134": "assets/white-134.webp",
+      "white-142": "assets/white-142.webp",
+      "white-143": "assets/white-143.webp",
+      "white-213": "assets/white-213.webp",
+      "white-214": "assets/white-214.webp",
+      "white-231": "assets/white-231.webp",
+      "white-234": "assets/white-234.webp",
+      "white-241": "assets/white-241.webp",
+      "white-243": "assets/white-243.webp",
+      "white-312": "assets/white-312.webp",
+      "white-314": "assets/white-314.webp",
+      "white-321": "assets/white-321.webp",
+      "white-324": "assets/white-324.webp",
+      "white-341": "assets/white-341.webp",
+      "white-342": "assets/white-342.webp",
+      "white-412": "assets/white-412.webp",
+      "white-413": "assets/white-413.webp",
+      "white-421": "assets/white-421.webp",
+      "white-423": "assets/white-423.webp",
+      "white-431": "assets/white-431.webp",
+      "white-432": "assets/white-432.webp",
+      "white-back": "assets/white-back.webp",
+      "white-station": "assets/white-station.webp"
+    }
+  }
+}

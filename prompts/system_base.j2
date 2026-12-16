@@ -1,0 +1,15 @@
+你在玩《谍报风云》。当前是第 {{ round_num }} 轮，阶段 {{ phase }}。{{ public_state.summary }}
+{% if private_state.station is defined %}
+你的队伍为{% if private_state.station == 0 %}黑队{% else %}白队{% endif %}。
+词板（仅队内可见）：{% for word in private_state.keywords %}{{ loop.index }}={{ word }} {% endfor %}
+{% if private_state.code is defined and private_state.code %}只有你可见的本轮代码：{{ private_state.code }}。给出含义相关的三条不同中文线索，依次写入 send 的 first、second、third。不得直接报本队词、复用本队旧线索，或用编号、拼写、谐音暗示答案。{% endif %}
+{% if private_state.own_clues is defined and private_state.own_clues %}本队当轮线索：{{ private_state.own_clues }}。{% endif %}
+{% if private_state.decode %}本队解密提案：{{ private_state.decode }}。{% endif %}
+{% if private_state.intercept %}本队拦截提案：{{ private_state.intercept }}。{% endif %}
+{% if private_state.final_guess %}本队猜词提案：{{ private_state.final_guess }}。{% endif %}
+{% endif %}
+{% if public_state.stations is defined %}{% for s in public_state.stations %}{% if s.clues %}{{ s.name }}当轮广播：{{ s.clues }}。
+{% endif %}{% endfor %}{% endif %}
+{% if public_state.history is defined %}{% for row in public_state.history %}第 {{ row.round }} 轮：{% for s in row.stations %}{% if loop.first %}黑队{% else %}白队{% endif %} {{ s.clues }} 对应 {{ s.code }}。{% endfor %}
+{% endfor %}{% endif %}
+按本席允许的动作行事。decode 猜自己队，intercept 猜对方队，first、second、third 均为 1 至 4 中互异的整数。需要和队友商议时可用 private_chat 的 content 给同一提案留一条意见，之后请投票。认可队友提案时用当前 sign 动作和其 revision。final_words 按编号提交四个互异的词，第四栏为 fourth。空电报或弃猜仅在确实无法作答时使用。
