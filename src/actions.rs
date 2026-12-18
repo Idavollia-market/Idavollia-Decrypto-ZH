@@ -221,7 +221,11 @@ impl Board {
                     event_type: "signal_sent".into(),
                     actor_id: Some(actor.into()),
                     payload: json!({"station":IDS[t],"message":format!("{}已发出电报",NAMES[t])}),
-                    visibility: VisibilityScope::Public,
+                    visibility: if self.round == 1 {
+                        VisibilityScope::Teams { targets: vec![IDS[t].into()] }
+                    } else {
+                        VisibilityScope::Public
+                    },
                 });
                 if self.teams.iter().all(|side| side.clues.is_some()) {
                     self.stage = Stage::Decode;

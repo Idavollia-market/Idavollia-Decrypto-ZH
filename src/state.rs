@@ -156,10 +156,15 @@ pub(super) struct Board {
 
 impl Board {
     pub fn new(room: String, seats: Vec<PlayerSeatView>) -> Self {
+        // 准备阶段展示默认座次分队，选择随机分队时在发放任何秘密前重排。
+        let mut teams: [Team; 2] = Default::default();
+        for i in 0..seats.len() {
+            teams[i % 2].members.push(i);
+        }
         Self {
             room,
             seats,
-            teams: Default::default(),
+            teams,
             stage: Stage::Setup,
             round: 0,
             history: Vec::new(),
@@ -241,6 +246,9 @@ impl Board {
         let mut order: Vec<_> = (0..self.seats.len()).collect();
         if random_teams {
             rng.shuffle(&mut order);
+        }
+        for team in &mut self.teams {
+            team.members.clear();
         }
         for (n, seat) in order.into_iter().enumerate() {
             self.teams[n % 2].members.push(seat);

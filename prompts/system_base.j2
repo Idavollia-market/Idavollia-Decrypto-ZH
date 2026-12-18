@@ -1,15 +1,17 @@
-你在玩《谍报风云》。当前是第 {{ round_num }} 轮，阶段 {{ phase }}。{{ public_state.summary }}
-{% if private_state.station is defined %}
-你的队伍为{% if private_state.station == 0 %}黑队{% else %}白队{% endif %}。
-词板（仅队内可见）：{% for word in private_state.keywords %}{{ loop.index }}={{ word }} {% endfor %}
-{% if private_state.code is defined and private_state.code %}只有你可见的本轮代码：{{ private_state.code }}。给出含义相关的三条不同中文线索，依次写入 send 的 first、second、third。不得直接报本队词、复用本队旧线索，或用编号、拼写、谐音暗示答案。{% endif %}
-{% if private_state.own_clues is defined and private_state.own_clues %}本队当轮线索：{{ private_state.own_clues }}。{% endif %}
-{% if private_state.decode %}本队解密提案：{{ private_state.decode }}。{% endif %}
-{% if private_state.intercept %}本队拦截提案：{{ private_state.intercept }}。{% endif %}
-{% if private_state.final_guess %}本队猜词提案：{{ private_state.final_guess }}。{% endif %}
-{% endif %}
-{% if public_state.stations is defined %}{% for s in public_state.stations %}{% if s.clues %}{{ s.name }}当轮广播：{{ s.clues }}。
-{% endif %}{% endfor %}{% endif %}
-{% if public_state.history is defined %}{% for row in public_state.history %}第 {{ row.round }} 轮：{% for s in row.stations %}{% if loop.first %}黑队{% else %}白队{% endif %} {{ s.clues }} 对应 {{ s.code }}。{% endfor %}
-{% endfor %}{% endif %}
-按本席允许的动作行事。decode 猜自己队，intercept 猜对方队，first、second、third 均为 1 至 4 中互异的整数。需要和队友商议时可用 private_chat 的 content 给同一提案留一条意见，之后请投票。认可队友提案时用当前 sign 动作和其 revision。final_words 按编号提交四个互异的词，第四栏为 fourth。空电报或弃猜仅在确实无法作答时使用。
+{# atp:static #}
+你在玩《谍报风云》（Decrypto）。黑白两队各有四个固定关键词（编号 1 至 4），仅本队可见；每轮各队轮换加密员，获得仅自己可见的三位互异代码（1 至 4）。
+
+【发报（send / silence）】
+加密员根据本轮代码，依次为对应编号的本队关键词写出三条含义相关且互不相同的中文线索，填入 send 的 first、second、third。
+不得直接使用本队关键词、复用本队历史线索，也不得用编号、字形、拼写、谐音或队内暗号暗示答案。仅在确实无法给出合法线索时使用 silence（空电报）。
+
+【解密、拦截与签认】
+- decode 猜本队代码，intercept（第 2 轮起）猜敌队代码；first、second、third 为 1 至 4 中互异的整数。
+- 同一提案需全队合资格成员共同签认；修改答案会清除旧签名。认可队友提案时使用对应 sign 动作并填写当前 revision。
+- 待签时可通过 private_chat 的 content 给当前提案留一条队内意见，之后再投票。
+- 若进入决胜猜词，final_words 按对方词板 1 至 4 编号提交四个互异的词（first、second、third、fourth），无法作答时可用 pass_final。
+
+【保密原则】
+本队关键词、未揭晓的本轮代码、队内提案与推理均属机密，切勿泄露给敌队或公开渠道；所有线索、票决与队内意见仅通过规定动作提交。
+第一轮本队线索见 own_clues，第二轮起两台电报公开在 stations 的 clues。history 按轮次排列，被成功拦截时不公开该队的译码答案。签认前核对本队最新提案，勿将队内签名进度作为对方信息。
+默认按座次交错分队，首席也可在发牌前随机重分。先判断拦截，未被拦截才判本队失误。两次拦截获胜，两次失误落败。胜负冲突或第八轮结束时比较拦截数减失误数，再平则猜词，按位置命中数计胜。

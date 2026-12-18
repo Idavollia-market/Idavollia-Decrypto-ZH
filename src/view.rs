@@ -18,6 +18,9 @@ enum Access {
 
 impl Board {
     fn access(&self, viewer: &ViewerContext) -> Access {
+        if self.stage == Stage::Setup {
+            return Access::Observer;
+        }
         match viewer.access {
             ViewerAccess::Player => self
                 .seat(&viewer.viewer_id)
@@ -53,7 +56,7 @@ impl Board {
         }
         let instruction = match self.stage {
             Stage::Setup => {
-                return "由首席选择按座次交错分队，或随机分队。两队各使用四个关键词。".into();
+                return "已按座次交错分队，首席可确认或随机重分。".into();
             }
             Stage::Encrypt => {
                 "两台独立发报。加密员请按住私密底牌查看代码。收到线索的队员可以开始译码。"
@@ -63,11 +66,7 @@ impl Board {
             Stage::Final => "净分相同。两队分别按编号猜对方的四个关键词。",
             Stage::Over => unreachable!(),
         };
-        let [b, w] = &self.teams;
-        format!(
-            "{instruction} 黑队 {} 拦截／{} 失误，白队 {} 拦截／{} 失误。",
-            b.hits, b.misses, w.hits, w.misses
-        )
+        instruction.into()
     }
 
     fn public_state(&self) -> Value {
@@ -78,12 +77,16 @@ impl Board {
                 .iter()
                 .map(|&i| &self.seats[i].actor_id)
                 .collect();
-            json!({
+            let mut data = json!({
                 "name": NAMES[t], "id": IDS[t], "seats": seats,
                 "encoder": self.live().then(|| &self.seats[team.encoder()].actor_id),
-                "hits": team.hits, "misses": team.misses, "sent": team.clues.is_some(),
+                "hits": team.hits, "misses": team.misses,
                 "clues": self.readable_clues(t, Access::Observer)
-            })
+            });
+            data.as_object_mut().unwrap().retain(|_, value| {
+                !value.is_null()
+            });
+            data
         });
         let logs: Vec<_> =
             self.history
@@ -108,19 +111,27 @@ impl Board {
                 public["final_hits"] = json!(SIDES.map(|t| self.final_hits(t)));
             }
         }
+        if self.history.is_empty() {
+            public.as_object_mut().unwrap().remove("history");
+        }
         public
     }
 
     fn private_team(&self, t: usize, see_code: bool) -> Value {
         let team = &self.teams[t];
-        json!({
+        let mut data = json!({
             "station": t, "keywords": team.words,
             "code": (self.live() && see_code).then_some(team.code),
-            "own_clues": self.live().then_some(team.clues.as_ref()).flatten(),
+            "own_clues": (self.round == 1 && self.live()).then_some(team.clues.as_ref()).flatten(),
             "decode": team.guesses.draft, "intercept": team.intercepts.draft,
             "final_guess": team.finals.draft,
             "past_decodes": self.history.iter().map(|r| r[t].decode).collect::<Vec<_>>()
-        })
+        });
+        data.as_object_mut().unwrap().retain(|key, value| {
+            !value.is_null()
+                && !(matches!(key.as_str(), "past_decodes") && value.as_array().is_some_and(|a| a.is_empty()))
+        });
+        data
     }
 
     fn private_state(&self, access: Access) -> Value {
@@ -131,12 +142,6 @@ impl Board {
             }
             _ => json!({}),
         }
-    }
-
-    /// 模型和客户端共用公共、私有字段的生成逻辑。
-    pub fn context(&self, viewer: &ViewerContext) -> Value {
-        json!({"viewer_id":viewer.viewer_id,"players":self.seats,"phase":self.stage.id(),"round_num":self.round.max(1),
-            "public_state":self.public_state(),"private_state":self.private_state(self.access(viewer))})
     }
 
     /// 生成席位或只读观众可见的监听簿、词板与标准桌面操作。
@@ -453,7 +458,7 @@ impl Board {
         let team = &self.teams[t];
         match task {
             Stage::Encrypt => {
-                actions.push(text_offer("send", "发出三条线索", 3));
+                actions.push(text_offer("send", "发出三条线索", 3, self.round));
                 actions.push(offer("silence", "漏报（发送空电报）", &[], json!({})));
             }
             Stage::Decode | Stage::Intercept => {
@@ -520,7 +525,7 @@ impl Board {
                         format!("签认 · {}", numbered(draft)),
                     );
                 }
-                actions.push(text_offer("final_words", "按顺序猜对方四个关键词", 4));
+                actions.push(text_offer("final_words", "按顺序猜对方四个关键词", 4, self.round));
                 actions.push(offer("pass_final", "提议四栏弃猜", &[], json!({})));
             }
             _ => {}
@@ -593,7 +598,7 @@ fn offer(kind: &str, label: &str, required: &[&str], properties: Value) -> Allow
         payload_schema: json!({"type":"object","properties":properties,"required":required,"additionalProperties":false}),
     }
 }
-fn text_offer(kind: &str, label: &str, count: usize) -> AllowedAction {
+fn text_offer(kind: &str, label: &str, count: usize, round: u32) -> AllowedAction {
     let mut props = json!({});
     for (i, key) in FIELDS[..count].iter().enumerate() {
         let title = if count == 3 {
@@ -601,7 +606,15 @@ fn text_offer(kind: &str, label: &str, count: usize) -> AllowedAction {
         } else {
             format!("对方 {} 号词", i + 1)
         };
-        props[*key] = json!({"title":title,"type":"string","minLength":1,"maxLength":48});
+        // 示例只展示不同栏位的写法，不预填答案，也不读取词板或代码。
+        let examples = [
+            ["风铃", "山巅", "潮汐", "茶园"], ["薄暮", "雪松", "琴键", "钟楼"],
+            ["麦浪", "灯塔", "贝壳", "星河"], ["木桥", "墨迹", "砂糖", "鼓点"],
+            ["雨伞", "沙丘", "航班", "舞台"], ["窗花", "羽毛", "车票", "溪流"],
+            ["邮戳", "钟声", "远帆", "落叶"], ["纸鸢", "花瓣", "晨曦", "雪橇"],
+        ];
+        let example = examples[round.saturating_sub(1) as usize % examples.len()][i];
+        props[*key] = json!({"title":title,"type":"string","minLength":1,"maxLength":48,"examples":[example]});
     }
     offer(kind, label, &FIELDS[..count], props)
 }

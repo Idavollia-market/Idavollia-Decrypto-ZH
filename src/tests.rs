@@ -210,8 +210,8 @@ fn only_the_encoder_gets_the_disk_and_first_round_clues_stay_in_station() {
         viewer(&encoder, ViewerAccess::Spectator),
     ] {
         assert_eq!(b.project(&v), changed.project(&v));
-        assert_eq!(b.context(&v), changed.context(&v));
     }
+    let waiting = b.project(&viewer(&rival, ViewerAccess::Player));
     let events = send_by(
         &mut b,
         0,
@@ -219,6 +219,8 @@ fn only_the_encoder_gets_the_disk_and_first_round_clues_stay_in_station() {
         &mut rng,
     );
     assert_eq!(b.stage, Stage::Encrypt);
+    assert_eq!(waiting.public_state, b.project(&viewer(&rival, ViewerAccess::Player)).public_state);
+    assert!(events.iter().all(|e| matches!(e.visibility, VisibilityScope::Teams { .. })));
     assert_eq!(
         b.project(&viewer(&mate, ViewerAccess::Player))
             .allowed_actions[0]
@@ -242,7 +244,7 @@ fn only_the_encoder_gets_the_disk_and_first_round_clues_stay_in_station() {
         viewer(&encoder, ViewerAccess::Spectator),
         viewer("foreign", ViewerAccess::Player),
     ] {
-        let all = json!([b.project(&v), b.context(&v), events, cue]).to_string();
+        let all = json!([b.project(&v), events, cue]).to_string();
         for secret in ["黑密甬道", "隐约的橘灯", "black-423"] {
             assert!(!all.contains(secret), "{secret} 越权");
         }
@@ -387,7 +389,6 @@ fn amendments_cancel_signatures_and_both_radios_must_seal_before_reveal() {
     let mut different = b.clone();
     different.teams[0].guesses.draft = Some([2, 4, 1]);
     assert_eq!(b.project(&rival), different.project(&rival));
-    assert_eq!(b.context(&rival), different.context(&rival));
     let sign = action("sign_decode", json!({"revision":2}));
     for &i in &voters[..2] {
         let id = b.seats[i].actor_id.clone();
@@ -693,4 +694,25 @@ fn eligible_teammates_discuss_and_vote_in_any_order_without_broadcasting() {
     b.round = 2;
     assert_eq!(b.task(b.teams[0].encoder(), 0), Some(Stage::Intercept));
     assert!(b.parse(&encoder, &note).is_err());
+}
+
+#[test]
+fn setup_previews_seats_without_granting_secrets_and_shuffle_updates_routes() {
+    for random in [false, true] {
+        let init = Decrypto.init_game(input(7), &mut Stream(1)).unwrap();
+        let mut board = Board::load(init.state.data).unwrap();
+        for (i, seat) in board.seats.iter().enumerate() {
+            let view = board.project(&viewer(&seat.actor_id, ViewerAccess::Player));
+            assert_eq!(view.private_state, json!({}));
+            assert_eq!(init.state.identities[&seat.actor_id].team_id.as_deref(), Some(IDS[i % 2]));
+            assert!(!view.allowed_actions.iter().any(|a| a.action_type == "private_chat"));
+        }
+        board.start(random, &mut Stream(45));
+        let state = board.snapshot().unwrap();
+        for (i, seat) in board.seats.iter().enumerate() {
+            let team = board.team_of(i).unwrap();
+            assert_eq!(state.identities[&seat.actor_id].team_id.as_deref(), Some(IDS[team]));
+            assert_eq!(board.project(&viewer(&seat.actor_id, ViewerAccess::Player)).private_state["keywords"], json!(board.teams[team].words));
+        }
+    }
 }

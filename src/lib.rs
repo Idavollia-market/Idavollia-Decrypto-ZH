@@ -13,7 +13,6 @@ mod view;
 
 use alloc::collections::BTreeSet;
 use plugin_sdk::{AtpPlugin, PluginRng, abi::*, export_plugin};
-use serde_json::Value;
 use state::Board;
 
 /// 裁决黑白两队的传译、拦截和词语决胜。
@@ -81,7 +80,7 @@ impl AtpPlugin for Decrypto {
                 Err(reason) => ValidationResult::Invalid {
                     code: reason.code,
                     message: reason.message,
-                    hint: None,
+                    hint: Some("三个编号须互不相同且均在 1 至 4 内。签认请使用本队最新提案的 revision。".into()),
                 },
             },
         )
@@ -116,10 +115,6 @@ impl AtpPlugin for Decrypto {
         input: FallbackActionInput,
     ) -> Result<Option<GameAction>, AbiError> {
         Ok(Board::load(input.state.data)?.fallback(&input.actor_id))
-    }
-
-    fn extract_agent_context(&self, input: ExtractAgentContextInput) -> Result<Value, AbiError> {
-        Ok(Board::load(input.state.data)?.context(&input.viewer))
     }
 }
 
