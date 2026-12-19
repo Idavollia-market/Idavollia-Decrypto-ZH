@@ -271,26 +271,27 @@ fn only_the_encoder_gets_the_disk_and_first_round_clues_stay_in_station() {
 }
 
 #[test]
-fn groups_actions_and_visible_logbook_under_the_table_and_keeps_secrets_separate() {
-    use UiDirective::{ActionBar, ClueCardGrid, Row, SecretDrawer, TableScene};
+fn shows_visible_logbook_under_the_table_and_keeps_secrets_separate() {
+    use UiDirective::{ClueCardGrid, SecretDrawer, TableScene};
 
     let (mut board, mut rng) = setup(4, 12, false);
     let encoder = &board.seats[board.teams[0].encoder()].actor_id;
     let before = board.project(&viewer(encoder, ViewerAccess::Player));
     assert!(matches!(
         before.ui_directives.as_slice(),
-        [TableScene { .. }, ActionBar, SecretDrawer { .. }]
+        [TableScene { .. }, SecretDrawer { .. }]
     ));
 
     send_by(&mut board, 0, signal(["纸灯笼", "山脊", "柳叶"]), &mut rng);
     let decoder = board.teams[0].next_signer(Stage::Decode).unwrap();
     let decoder_viewer = viewer(&board.seats[decoder].actor_id, ViewerAccess::Player);
     let view = board.project(&decoder_viewer);
-    let [TableScene { .. }, Row { children }, SecretDrawer { .. }] = view.ui_directives.as_slice()
+    let [TableScene { .. }, ClueCardGrid { cards }, SecretDrawer { .. }] = view.ui_directives.as_slice()
     else {
-        panic!("译码席应在通栏牌桌下看到分栏，私密底牌保留独立入口");
+        panic!("译码席应在通栏牌桌下看到监听簿，私密底牌保留独立入口");
     };
-    assert!(matches!(children.as_slice(), [ClueCardGrid { cards }, ActionBar] if cards.len() == 1));
+    assert_eq!(cards.len(), 1);
+    assert!(!view.allowed_actions.is_empty());
 
     submit_as(
         &mut board,

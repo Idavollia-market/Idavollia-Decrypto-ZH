@@ -176,17 +176,7 @@ impl Board {
         }];
         let cards = self.logbook(access);
         if !cards.is_empty() {
-            let logbook = UiDirective::ClueCardGrid { cards };
-            ui.push(if allowed.is_empty() {
-                logbook
-            } else {
-                // 监听簿的位置保持稳定，操作栏收起后仍保留玩家的筛选和阅读状态。
-                UiDirective::Row {
-                    children: vec![logbook, UiDirective::ActionBar],
-                }
-            });
-        } else if !allowed.is_empty() {
-            ui.push(UiDirective::ActionBar);
+            ui.push(UiDirective::ClueCardGrid { cards });
         }
         let secrets = match access {
             Access::Player(i, t) => self.drawer(t, i == self.teams[t].encoder()),

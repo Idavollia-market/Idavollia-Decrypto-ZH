@@ -129,8 +129,6 @@ pub enum UiDirective {
     /// 挂载具名入口，在线格式沿用 sandbox_panel。
     #[serde(rename(serialize = "sandbox_panel", deserialize = "named_sandbox_panel"))]
     NamedSandboxPanel { panel_id: String },
-    /// 根据当前视图的可用动作渲染操作栏。
-    ActionBar,
     /// 显示当前阶段的头图、轮次和公开摘要。
     PhaseHero,
     /// 以列表显示公开席位和当前动作的目标选择状态。
