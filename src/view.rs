@@ -18,9 +18,6 @@ enum Access {
 
 impl Board {
     fn access(&self, viewer: &ViewerContext) -> Access {
-        if self.stage == Stage::Setup {
-            return Access::Observer;
-        }
         match viewer.access {
             ViewerAccess::Player => self
                 .seat(&viewer.viewer_id)
@@ -55,9 +52,6 @@ impl Board {
             return v.summary.clone();
         }
         let instruction = match self.stage {
-            Stage::Setup => {
-                return "已按座次交错分队，首席可确认或随机重分。".into();
-            }
             Stage::Encrypt => {
                 "两台独立发报。加密员请按住私密底牌查看代码。收到线索的队员可以开始译码。"
             }
@@ -137,7 +131,7 @@ impl Board {
     fn private_state(&self, access: Access) -> Value {
         match access {
             Access::Player(i, t) => self.private_team(t, self.teams[t].encoder() == i),
-            Access::Director if self.stage != Stage::Setup => {
+            Access::Director => {
                 json!({"stations":SIDES.map(|t|self.private_team(t,true))})
             }
             _ => json!({}),
@@ -149,24 +143,19 @@ impl Board {
         let access = self.access(viewer);
         let mut allowed = Vec::new();
         let mut zones = self.stations();
-        if viewer.access == ViewerAccess::Player {
-            if self.stage == Stage::Setup && self.seat(&viewer.viewer_id) == Some(0) {
-                allowed.push(offer("start_seated", "按座次交错分队", &[], json!({})));
-                allowed.push(offer("start_random", "随机均分两队", &[], json!({})));
-            } else if let Access::Player(i, t) = access
-                && let Some(task) = self.task(i, t)
-            {
-                self.controls(t, task, &mut allowed, &mut zones);
-                if self.teams[t].may_discuss(i, task) {
-                    let mut chat = offer(
-                        "private_chat",
-                        "队内讨论",
-                        &["content"],
-                        json!({"content":{"title":"队内意见","type":"string","minLength":1,"maxLength":200}}),
-                    );
-                    chat.payload_schema["x-channel"] = json!("team");
-                    allowed.push(chat);
-                }
+        if let Access::Player(i, t) = access
+            && let Some(task) = self.task(i, t)
+        {
+            self.controls(t, task, &mut allowed, &mut zones);
+            if self.teams[t].may_discuss(i, task) {
+                let mut chat = offer(
+                    "private_chat",
+                    "队内讨论",
+                    &["content"],
+                    json!({"content":{"title":"队内意见","type":"string","minLength":1,"maxLength":200}}),
+                );
+                chat.payload_schema["x-channel"] = json!("team");
+                allowed.push(chat);
             }
         }
         let mut ui = vec![UiDirective::TableScene {
@@ -180,7 +169,7 @@ impl Board {
         }
         let secrets = match access {
             Access::Player(i, t) => self.drawer(t, i == self.teams[t].encoder()),
-            Access::Director if self.stage != Stage::Setup => SIDES
+            Access::Director => SIDES
                 .into_iter()
                 .flat_map(|t| self.drawer(t, true))
                 .collect(),

@@ -121,7 +121,6 @@ impl Transmission {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(super) enum Stage {
-    Setup,
     Encrypt,
     Decode,
     Intercept,
@@ -132,7 +131,6 @@ pub(super) enum Stage {
 impl Stage {
     pub fn id(self) -> &'static str {
         match self {
-            Self::Setup => "setup",
             Self::Encrypt => "encrypt",
             Self::Decode => "decode",
             Self::Intercept => "intercept",
@@ -156,16 +154,11 @@ pub(super) struct Board {
 
 impl Board {
     pub fn new(room: String, seats: Vec<PlayerSeatView>) -> Self {
-        // 准备阶段展示默认座次分队，选择随机分队时在发放任何秘密前重排。
-        let mut teams: [Team; 2] = Default::default();
-        for i in 0..seats.len() {
-            teams[i % 2].members.push(i);
-        }
         Self {
             room,
             seats,
-            teams,
-            stage: Stage::Setup,
+            teams: Default::default(),
+            stage: Stage::Encrypt,
             round: 0,
             history: Vec::new(),
             outcome: None,
@@ -200,16 +193,11 @@ impl Board {
     }
 
     pub fn phase(&self) -> Phase {
-        let setup = self.stage == Stage::Setup;
         Phase {
             name: self.stage.id().into(),
             round_num: self.round.max(1),
-            floor_mode: if setup {
-                FloorMode::Sequential
-            } else {
-                FloorMode::Concurrent
-            },
-            active_speaker_id: setup.then(|| self.seats[0].actor_id.clone()),
+            floor_mode: FloorMode::Concurrent,
+            active_speaker_id: None,
         }
     }
 
@@ -227,7 +215,7 @@ impl Board {
     pub fn task(&self, i: usize, t: usize) -> Option<Stage> {
         let team = &self.teams[t];
         match self.stage {
-            Stage::Setup | Stage::Over => None,
+            Stage::Over => None,
             Stage::Final => (team.can_vote(i, Stage::Final)).then_some(Stage::Final),
             _ if team.clues.is_none() && team.encoder() == i => Some(Stage::Encrypt),
             _ if team.clues.is_some() && team.can_vote(i, Stage::Decode) => Some(Stage::Decode),
@@ -246,9 +234,6 @@ impl Board {
         let mut order: Vec<_> = (0..self.seats.len()).collect();
         if random_teams {
             rng.shuffle(&mut order);
-        }
-        for team in &mut self.teams {
-            team.members.clear();
         }
         for (n, seat) in order.into_iter().enumerate() {
             self.teams[n % 2].members.push(seat);

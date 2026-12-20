@@ -11,7 +11,6 @@ pub(super) const FIELDS: [&str; 4] = ["first", "second", "third", "fourth"];
 /// 通过权限与格式校验后的操作，带有它实际签认的票决类别。
 pub(super) enum Command {
     Discuss(usize, usize, Stage, String),
-    Start(bool),
     Send(usize, Clues),
     Guess(usize, usize, Stage, Code),
     Final(usize, usize, Words),
@@ -77,13 +76,6 @@ impl Board {
             .ok_or_else(|| invalid("只有参战席位可以操作"))?;
         let kind = action.action_type.as_str();
         let p = &action.payload;
-        if self.stage == Stage::Setup && i == 0 {
-            fields(p, &[])?;
-            return match kind {
-                "start_seated" | "start_random" => Ok(Command::Start(kind == "start_random")),
-                _ => Err(invalid("请选择分队方式")),
-            };
-        }
         let t = self
             .team_of(i)
             .ok_or_else(|| invalid("当前无需该席位提交"))?;
@@ -159,9 +151,6 @@ impl Board {
     /// 兜底只使用席位获准知道的提案。未能构思线索时用空电报表示漏报。
     pub fn fallback(&self, actor: &str) -> Option<GameAction> {
         let i = self.seat(actor)?;
-        if self.stage == Stage::Setup {
-            return (i == 0).then(|| action("start_seated", json!({})));
-        }
         let t = self.team_of(i)?;
         let task = self.task(i, t)?;
         let team = &self.teams[t];
@@ -210,10 +199,6 @@ impl Board {
                         targets: vec![IDS[t].into()],
                     },
                 });
-            }
-            Command::Start(random) => {
-                self.start(random, rng);
-                self.round_events(&mut events);
             }
             Command::Send(t, clues) => {
                 self.teams[t].clues = Some(clues);
@@ -285,7 +270,7 @@ impl Board {
         }
     }
 
-    fn round_events(&self, events: &mut Vec<NewEvent>) {
+    pub(super) fn round_events(&self, events: &mut Vec<NewEvent>) {
         for t in SIDES {
             let team = &self.teams[t];
             let who = &self.seats[team.encoder()].actor_id;

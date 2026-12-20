@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "decrypto-zh"
-version = "0.2.2"
+version = "0.2.5"
 dependencies = [
  "plugin-sdk",
  "serde",

@@ -1,7 +1,6 @@
 {
   "schema_version": "1.2",
   "phase_labels": {
-    "setup": "电台编组",
     "encrypt": "加密发报",
     "decode": "队内解密",
     "intercept": "监听拦截",
@@ -14,7 +13,7 @@
       {
         "heading": "编组与词板",
         "paragraphs": [
-          "4 至 10 人组成黑、白两队，每队至少两人。首席可按座次交错分队，也可随机均分。每队在私密底牌里看自己的四个关键词，编号 1、2、3、4，整局固定。",
+          "4 至 10 人组成黑、白两队，每队至少两人。开房时可选择按座次交错分队或随机分队。每队在私密底牌里看自己的四个关键词，编号 1、2、3、4，整局固定。",
           "每队随机选出首轮加密员，以后按本队座次轮换。每轮各抽一张代码盘，三位数字互不相同，只有本队加密员能查看。本轮结束归还代码盘，下轮可能再抽到相同的码。"
         ]
       },
@@ -41,6 +40,64 @@
       }
     ]
   },
+  "action_dock": {
+    "surface": {
+      "background": "dock-surface",
+      "background_color": "#0B1D27",
+      "glass": false,
+      "radius": 28
+    },
+    "font": {
+      "family": "sans_serif",
+      "size": 15,
+      "weight": 600,
+      "color": "#E2FFF0",
+      "shadow": "dark"
+    },
+    "button": {
+      "background": "dock-key",
+      "background_color": "#1B454B",
+      "hover_background": "dock-hover",
+      "pressed_background": "dock-press",
+      "disabled_background": "dock-disabled",
+      "layout": "icon_left",
+      "icon_size": 20,
+      "radius": 22
+    },
+    "actions": {
+      "send": { "icon": "dock-signal" },
+      "decode": { "icon": "dock-reel" },
+      "intercept": { "icon": "dock-target" },
+      "sign_decode": { "icon": "dock-pencil" },
+      "sign_intercept": { "icon": "dock-pencil" },
+      "sign_final": { "icon": "dock-pencil" },
+      "final_words": { "icon": "dock-letter" },
+      "pass_final": {
+        "background": "dock-press",
+        "background_color": "#122e32"
+      },
+      "silence": {
+        "background": "dock-press",
+        "background_color": "#122e32"
+      }
+    },
+    "confirm": {
+      "background": "dock-confirm",
+      "background_color": "#FFBA59",
+      "hover_background": "dock-confirm-hover",
+      "pressed_background": "dock-confirm-press",
+      "disabled_background": "dock-confirm-press",
+      "radius": 22
+    },
+    "cancel": {
+      "background": "dock-press",
+      "background_color": "#0B1D27",
+      "hover_background": "dock-hover",
+      "pressed_background": "dock-disabled",
+      "disabled_background": "dock-disabled",
+      "radius": 22
+    }
+  },
   "components": [
     {
       "component": "table_scene"
@@ -56,6 +113,21 @@
     "cover": "assets/cover.webp",
     "table": "assets/table.webp",
     "images": {
+      "dock-surface": "assets/dock/surface.svg",
+      "dock-key": "assets/dock/key.svg",
+      "dock-hover": "assets/dock/hover.svg",
+      "dock-press": "assets/dock/press.svg",
+      "dock-disabled": "assets/dock/disabled.svg",
+      "dock-confirm": "assets/dock/confirm.svg",
+      "dock-confirm-hover": "assets/dock/confirm-hover.svg",
+      "dock-confirm-press": "assets/dock/confirm-press.svg",
+      "dock-crew": "assets/dock/crew.svg",
+      "dock-trade": "assets/dock/trade.svg",
+      "dock-signal": "assets/dock/signal.svg",
+      "dock-reel": "assets/dock/reel.svg",
+      "dock-target": "assets/dock/target.svg",
+      "dock-pencil": "assets/dock/pencil.svg",
+      "dock-letter": "assets/dock/letter.svg",
       "black-123": "assets/black-123.webp",
       "black-124": "assets/black-124.webp",
       "black-132": "assets/black-132.webp",

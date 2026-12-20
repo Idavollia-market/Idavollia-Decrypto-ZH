@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="64" viewBox="0 0 384 64">
+  <defs>
+    <linearGradient id="wash" x2="0" y2="1">
+      <stop stop-color="#193F46"/>
+      <stop offset=".52" stop-color="#143137"/>
+      <stop offset="1" stop-color="#0B1D27"/>
+    </linearGradient>
+  </defs>
+  <rect width="384" height="64" fill="url(#wash)"/>
+  <pattern id="motif" width="60" height="40" patternUnits="userSpaceOnUse">
+    <path d="M0 20H12L17 14 22 25 27 5 32 34 37 13 42 24 47 20H60M5 3V8M15 3V6M25 3V8M35 3V6M45 3V8M55 3V6" stroke="#85E8C5" stroke-width="1.2" fill="none"/>
+  </pattern>
+  <rect width="384" height="64" fill="url(#motif)" opacity=".13"/>
+</svg>

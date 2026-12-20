@@ -33,21 +33,10 @@ fn input(n: usize) -> InitGameInput {
 }
 fn setup(n: usize, seed: u64, random: bool) -> (Board, Stream) {
     let mut rng = Stream(seed);
-    let init = Decrypto.init_game(input(n), &mut rng).unwrap();
-    let mut b = Board::load(init.state.data).unwrap();
-    submit_as(
-        &mut b,
-        "p1",
-        action(
-            if random {
-                "start_random"
-            } else {
-                "start_seated"
-            },
-            json!({}),
-        ),
-        &mut rng,
-    );
+    let mut request = input(n);
+    request.config = json!({"team_mode": if random { "random" } else { "seated" }});
+    let init = Decrypto.init_game(request, &mut rng).unwrap();
+    let b = Board::load(init.state.data).unwrap();
     (b, rng)
 }
 fn submit_as(b: &mut Board, who: &str, a: GameAction, rng: &mut Stream) -> Vec<NewEvent> {
@@ -131,7 +120,7 @@ fn accepts_only_valid_seats_and_discards_gm_before_validation() {
     )
     .unwrap();
     assert_eq!(board.seats.len(), 4);
-    assert_eq!(board.phase().active_speaker_id.as_deref(), Some("p1"));
+    assert_eq!(board.round, 1);
     for defect in 0..5 {
         let mut bad = input(4);
         match defect {
@@ -698,20 +687,13 @@ fn eligible_teammates_discuss_and_vote_in_any_order_without_broadcasting() {
 }
 
 #[test]
-fn setup_previews_seats_without_granting_secrets_and_shuffle_updates_routes() {
+fn room_assignment_routes_private_keywords_to_the_actual_team() {
     for random in [false, true] {
-        let init = Decrypto.init_game(input(7), &mut Stream(1)).unwrap();
-        let mut board = Board::load(init.state.data).unwrap();
-        for (i, seat) in board.seats.iter().enumerate() {
-            let view = board.project(&viewer(&seat.actor_id, ViewerAccess::Player));
-            assert_eq!(view.private_state, json!({}));
-            assert_eq!(init.state.identities[&seat.actor_id].team_id.as_deref(), Some(IDS[i % 2]));
-            assert!(!view.allowed_actions.iter().any(|a| a.action_type == "private_chat"));
-        }
-        board.start(random, &mut Stream(45));
+        let (board, _) = setup(7, 45, random);
         let state = board.snapshot().unwrap();
         for (i, seat) in board.seats.iter().enumerate() {
             let team = board.team_of(i).unwrap();
+            if !random { assert_eq!(team, i % 2); }
             assert_eq!(state.identities[&seat.actor_id].team_id.as_deref(), Some(IDS[team]));
             assert_eq!(board.project(&viewer(&seat.actor_id, ViewerAccess::Player)).private_state["keywords"], json!(board.teams[team].words));
         }

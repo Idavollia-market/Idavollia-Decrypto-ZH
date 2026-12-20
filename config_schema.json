@@ -1,0 +1,24 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["team_mode"],
+  "properties": {
+    "team_mode": {
+      "type": "string",
+      "title": "分队方式",
+      "default": "seated",
+      "oneOf": [
+        {
+          "const": "seated",
+          "title": "按座次交错",
+          "description": "相邻席位交替加入黑队与白队（首席入黑队，奇数人数时黑队多一人），关键词和首轮加密员由系统抽取。"
+        },
+        {
+          "const": "random",
+          "title": "随机分队",
+          "description": "开局先随机打乱所有席位再交替加入黑队与白队，关键词和首轮加密员由系统抽取。"
+        }
+      ]
+    }
+  }
+}

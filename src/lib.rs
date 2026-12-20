@@ -23,7 +23,7 @@ impl AtpPlugin for Decrypto {
     fn init_game(
         &self,
         mut input: InitGameInput,
-        _rng: &mut impl PluginRng,
+        rng: &mut impl PluginRng,
     ) -> Result<InitGameOutput, AbiError> {
         input.players.retain(|p| p.player_type != PlayerType::Gm);
         input.players.sort_by_key(|p| p.seat_no);
@@ -55,10 +55,21 @@ impl AtpPlugin for Decrypto {
                 display_name: p.display_name,
             })
             .collect();
-        let board = Board::new(input.room_id, seats);
+        if !input.config.as_object().is_some_and(|fields| fields.keys().all(|key| key == "team_mode")) {
+            return Err(AbiError::new("invalid_config", "房间规则格式无效或含未知选项"));
+        }
+        let mut board = Board::new(input.room_id, seats);
+        let random = match input.config.get("team_mode").map_or(Some("seated"), |v| v.as_str()) {
+            Some("seated") => false,
+            Some("random") => true,
+            _ => return Err(AbiError::new("invalid_config", "分队方式无效")),
+        };
+        board.start(random, rng);
+        let mut events = alloc::vec![];
+        board.round_events(&mut events);
         Ok(InitGameOutput {
             state: board.snapshot()?,
-            events: alloc::vec![],
+            events,
         })
     }
 

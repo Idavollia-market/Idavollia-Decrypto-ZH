@@ -1,7 +1,7 @@
 schema_version: "1.2"
 plugin_id: "decrypto_zh"
 name: "谍报风云"
-version: "0.2.2"
+version: "0.2.5"
 engine_api_version: "^2.0"
 author: "AI Tabletop Engine contributors"
 license: "代码 MIT；原版素材与中文词库归各自权利人"
@@ -12,7 +12,7 @@ kind: "wasm"
 wasm_entry: "plugin.wasm"
 sandbox_limits:
   max_memory_mb: 16
-  max_fuel_per_call: 20000000
+  max_fuel_per_call: 10000000
 players:
   min: 4
   max: 10
@@ -22,7 +22,7 @@ modes:
   supports_all_ai_sim: true
   requires_ai_gm: false
 capabilities:
-  floor_modes: ["sequential", "concurrent"]
+  floor_modes: ["concurrent"]
   channels: ["public", "team:black", "team:white"]
   guest_install_required: false
 permissions:
