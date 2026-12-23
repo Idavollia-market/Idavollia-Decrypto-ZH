@@ -158,15 +158,25 @@ impl Board {
                 allowed.push(chat);
             }
         }
-        let mut ui = vec![UiDirective::TableScene {
+        let table = StageComponent::TableScene {
             seats: self.table_seats(access),
             zones,
-            center_note: None,
-        }];
+        };
         let cards = self.logbook(access);
-        if !cards.is_empty() {
-            ui.push(UiDirective::ClueCardGrid { cards });
-        }
+        let stage = if cards.is_empty() {
+            layout(item(table))
+        } else {
+            layout(row([
+                item(table).width(fr(2)).height(fill()).min_width(480),
+                item(StageComponent::ClueCardGrid { cards })
+                    .key("logbook")
+                    .width(fr(1))
+                    .height(fill())
+                    .min_width(280)
+                    .max_width(420),
+            ]))
+        };
+        let mut ui = vec![stage];
         let secrets = match access {
             Access::Player(i, t) => self.drawer(t, i == self.teams[t].encoder()),
             Access::Director => SIDES

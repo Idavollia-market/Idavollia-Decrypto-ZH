@@ -259,26 +259,119 @@ fn only_the_encoder_gets_the_disk_and_first_round_clues_stay_in_station() {
     assert!(b.parse(&encoder, &guess(Stage::Decode, [4, 2, 3])).is_err());
 }
 
+fn assert_valid_layout_tree(view: &ProjectedView) {
+    let serialized = serde_json::to_string(view).unwrap();
+    assert!(!serialized.contains("\"target_selector\""));
+    assert!(!serialized.contains("\"center_note\""));
+    let mut layouts = 0usize;
+    for directive in &view.ui_directives {
+        if let UiDirective::Layout { root } = directive {
+            layouts += 1;
+            fn walk(node: &LayoutNode, parent_axis: Option<bool>, depth: usize, count: &mut usize) {
+                assert!(depth <= 8, "布局深度超过 8 层");
+                *count += 1;
+                assert!(*count <= 128, "布局节点超过 128 个");
+                let props = match node {
+                    LayoutNode::Row { props, children, .. } => {
+                        assert!(!children.is_empty(), "禁止空的 row 容器");
+                        for child in children {
+                            walk(child, Some(true), depth + 1, count);
+                        }
+                        props
+                    }
+                    LayoutNode::Column { props, children, .. } => {
+                        assert!(!children.is_empty(), "禁止空的 column 容器");
+                        for child in children {
+                            walk(child, Some(false), depth + 1, count);
+                        }
+                        props
+                    }
+                    LayoutNode::Item { props, .. } => props,
+                };
+                if matches!(props.width, Some(LayoutSize::Fr(_))) {
+                    assert_eq!(parent_axis, Some(true), "width fr 只允许用于 row 的直接子项");
+                }
+                if matches!(props.height, Some(LayoutSize::Fr(_))) {
+                    assert_eq!(parent_axis, Some(false), "height fr 只允许用于 column 的直接子项");
+                }
+            }
+            let mut count = 0;
+            walk(root, None, 1, &mut count);
+        }
+    }
+    assert!(layouts <= 1, "每份投影最多一个顶层 layout");
+}
+
+fn find_table_scene(ui: &[UiDirective]) -> Option<(&[TableSeat], &[TableZone])> {
+    fn walk(node: &LayoutNode) -> Option<(&[TableSeat], &[TableZone])> {
+        match node {
+            LayoutNode::Item {
+                content: StageComponent::TableScene { seats, zones },
+                ..
+            } => Some((seats, zones)),
+            LayoutNode::Row { children, .. } | LayoutNode::Column { children, .. } => {
+                children.iter().find_map(walk)
+            }
+            _ => None,
+        }
+    }
+    ui.iter().find_map(|d| match d {
+        UiDirective::Layout { root } => walk(root),
+        _ => None,
+    })
+}
+
+fn find_clue_cards(ui: &[UiDirective]) -> Option<&[ClueCard]> {
+    fn walk(node: &LayoutNode) -> Option<&[ClueCard]> {
+        match node {
+            LayoutNode::Item {
+                content: StageComponent::ClueCardGrid { cards },
+                ..
+            } => Some(cards),
+            LayoutNode::Row { children, .. } | LayoutNode::Column { children, .. } => {
+                children.iter().find_map(walk)
+            }
+            _ => None,
+        }
+    }
+    ui.iter().find_map(|d| match d {
+        UiDirective::Layout { root } => walk(root),
+        _ => None,
+    })
+}
+
 #[test]
 fn shows_visible_logbook_under_the_table_and_keeps_secrets_separate() {
-    use UiDirective::{ClueCardGrid, SecretDrawer, TableScene};
+    use UiDirective::{Layout, SecretDrawer};
 
     let (mut board, mut rng) = setup(4, 12, false);
     let encoder = &board.seats[board.teams[0].encoder()].actor_id;
     let before = board.project(&viewer(encoder, ViewerAccess::Player));
+    assert_valid_layout_tree(&before);
     assert!(matches!(
         before.ui_directives.as_slice(),
-        [TableScene { .. }, SecretDrawer { .. }]
+        [
+            Layout {
+                root: LayoutNode::Item {
+                    content: StageComponent::TableScene { .. },
+                    ..
+                }
+            },
+            SecretDrawer { .. }
+        ]
     ));
+    assert!(find_clue_cards(&before.ui_directives).is_none());
 
     send_by(&mut board, 0, signal(["纸灯笼", "山脊", "柳叶"]), &mut rng);
     let decoder = board.teams[0].next_signer(Stage::Decode).unwrap();
     let decoder_viewer = viewer(&board.seats[decoder].actor_id, ViewerAccess::Player);
     let view = board.project(&decoder_viewer);
-    let [TableScene { .. }, ClueCardGrid { cards }, SecretDrawer { .. }] = view.ui_directives.as_slice()
-    else {
-        panic!("译码席应在通栏牌桌下看到监听簿，私密底牌保留独立入口");
-    };
+    assert_valid_layout_tree(&view);
+    assert!(matches!(
+        view.ui_directives.as_slice(),
+        [Layout { root: LayoutNode::Row { children, .. } }, SecretDrawer { .. }] if children.len() == 2
+    ));
+    let cards = find_clue_cards(&view.ui_directives).expect("译码席应在布局中看到监听簿");
     assert_eq!(cards.len(), 1);
     assert!(!view.allowed_actions.is_empty());
 
@@ -289,20 +382,28 @@ fn shows_visible_logbook_under_the_table_and_keeps_secrets_separate() {
         &mut rng,
     );
     let waiting = board.project(&decoder_viewer);
-    assert!(matches!(
-        waiting.ui_directives.as_slice(),
-        [TableScene { .. }, ClueCardGrid { cards }, SecretDrawer { .. }] if cards.len() == 1 && cards[0].id == "live-0"
-    ));
+    assert_valid_layout_tree(&waiting);
+    let waiting_cards = find_clue_cards(&waiting.ui_directives).unwrap();
+    assert_eq!(waiting_cards.len(), 1);
+    assert_eq!(waiting_cards[0].id, "live-0");
+    assert!(matches!(waiting.ui_directives.last(), Some(SecretDrawer { .. })));
 
     let spectator = board.project(&viewer("spectator", ViewerAccess::Spectator));
+    assert_valid_layout_tree(&spectator);
     assert!(matches!(
         spectator.ui_directives.as_slice(),
-        [TableScene { .. }]
+        [Layout {
+            root: LayoutNode::Item {
+                content: StageComponent::TableScene { .. },
+                ..
+            }
+        }]
     ));
     let replay = board.project(&viewer("replay", ViewerAccess::AuthorizedReplay));
+    assert_valid_layout_tree(&replay);
     assert!(matches!(
         replay.ui_directives.as_slice(),
-        [TableScene { .. }, ClueCardGrid { .. }, SecretDrawer { .. }]
+        [Layout { root: LayoutNode::Row { .. } }, SecretDrawer { .. }]
     ));
     assert!(replay.allowed_actions.is_empty());
 }
@@ -413,9 +514,8 @@ fn amendments_cancel_signatures_and_both_radios_must_seal_before_reveal() {
         ViewerAccess::Player,
     ));
     assert_eq!(v.public_state["stations"][0]["clues"][0], "拦截样本甲");
-    let UiDirective::TableScene { zones, .. } = &v.ui_directives[0] else {
-        panic!("缺少牌桌")
-    };
+    assert_valid_layout_tree(&v);
+    let (_, zones) = find_table_scene(&v.ui_directives).expect("缺少牌桌");
     for (field, n) in [("first", 1), ("second", 2), ("third", 3)] {
         let z = zones.iter().find(|z| z.id == field).unwrap();
         let p = z.cards[n - 1].pick.as_ref().unwrap();
@@ -698,4 +798,51 @@ fn room_assignment_routes_private_keywords_to_the_actual_team() {
             assert_eq!(board.project(&viewer(&seat.actor_id, ViewerAccess::Player)).private_state["keywords"], json!(board.teams[team].words));
         }
     }
+}
+
+#[test]
+fn schema_1_3_layout_tree_covers_all_phases_and_endgame_viewers() {
+    let (mut b, mut rng) = setup(4, 33, false);
+    for round in 1..=8 {
+        for v in [
+            viewer("p1", ViewerAccess::Player),
+            viewer("p2", ViewerAccess::Player),
+            viewer("spec", ViewerAccess::Spectator),
+            viewer("replay", ViewerAccess::AuthorizedReplay),
+        ] {
+            let projected = b.project(&v);
+            assert_valid_layout_tree(&projected);
+            assert!(find_table_scene(&projected.ui_directives).is_some());
+            assert!(projected.public_state["summary"].as_str().is_some_and(|s| !s.is_empty()));
+        }
+        for t in SIDES {
+            send_by(&mut b, t, action("silence", json!({})), &mut rng);
+        }
+        for t in SIDES {
+            let a = guess(Stage::Decode, b.teams[t].code);
+            fill_ballot(&mut b, t, Stage::Decode, a, &mut rng);
+        }
+        if round > 1 {
+            for t in SIDES {
+                let a = guess(Stage::Intercept, wrong(b.teams[1 - t].code));
+                fill_ballot(&mut b, t, Stage::Intercept, a, &mut rng);
+            }
+        }
+    }
+    assert_eq!(b.stage, Stage::Final);
+    for v in [
+        viewer("p1", ViewerAccess::Player),
+        viewer("spec", ViewerAccess::Spectator),
+    ] {
+        let projected = b.project(&v);
+        assert_valid_layout_tree(&projected);
+        assert!(find_clue_cards(&projected.ui_directives).is_some());
+    }
+    for t in SIDES {
+        fill_ballot(&mut b, t, Stage::Final, action("pass_final", json!({})), &mut rng);
+    }
+    assert_eq!(b.stage, Stage::Over);
+    let over_spec = b.project(&viewer("spec", ViewerAccess::Spectator));
+    assert_valid_layout_tree(&over_spec);
+    assert!(find_clue_cards(&over_spec.ui_directives).is_some_and(|cards| cards.iter().any(|c| c.id == "open-0")));
 }

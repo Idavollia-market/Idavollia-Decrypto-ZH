@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.2",
+  "schema_version": "1.3",
   "phase_labels": {
     "encrypt": "加密发报",
     "decode": "队内解密",
@@ -100,13 +100,16 @@
   },
   "components": [
     {
+      "component": "layout"
+    },
+    {
       "component": "table_scene"
     },
     {
-      "component": "secret_drawer"
+      "component": "clue_card_grid"
     },
     {
-      "component": "clue_card_grid"
+      "component": "secret_drawer"
     }
   ],
   "assets": {
