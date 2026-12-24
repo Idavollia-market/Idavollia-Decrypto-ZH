@@ -306,7 +306,7 @@ fn find_table_scene(ui: &[UiDirective]) -> Option<(&[TableSeat], &[TableZone])> 
     fn walk(node: &LayoutNode) -> Option<(&[TableSeat], &[TableZone])> {
         match node {
             LayoutNode::Item {
-                content: StageComponent::TableScene { seats, zones },
+                content: StageComponent::TableScene { seats, zones, .. },
                 ..
             } => Some((seats, zones)),
             LayoutNode::Row { children, .. } | LayoutNode::Column { children, .. } => {
@@ -518,10 +518,7 @@ fn amendments_cancel_signatures_and_both_radios_must_seal_before_reveal() {
     let (_, zones) = find_table_scene(&v.ui_directives).expect("缺少牌桌");
     for (field, n) in [("first", 1), ("second", 2), ("third", 3)] {
         let z = zones.iter().find(|z| z.id == field).unwrap();
-        let p = z.cards[n - 1].pick.as_ref().unwrap();
-        assert_eq!(p.action_type, "intercept");
-        assert_eq!(p.value, n);
-        assert_eq!(p.field, field);
+        assert_eq!(z.cards[n - 1].value, Some(json!(n)));
     }
 }
 

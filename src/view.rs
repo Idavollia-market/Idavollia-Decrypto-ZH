@@ -159,6 +159,18 @@ impl Board {
             }
         }
         let table = StageComponent::TableScene {
+            actions: allowed.iter().filter_map(|action| {
+                let kind = action.action_type.as_str();
+                match kind {
+                    "intercept" | "decode" => Some(TableAction {
+                        field_order: Some(FIELDS[..3].iter().map(|s| (*s).into()).collect()),
+                        ..TableAction::new(kind, FIELDS[..3].iter().map(|field| TableBinding::choices(field, field)).collect())
+                    }),
+                    "sign_decode" | "sign_intercept" | "sign_final" =>
+                        Some(TableAction::new(kind, vec![TableBinding::choices("proposal", "revision")])),
+                    _ => None,
+                }
+            }).collect(),
             seats: self.table_seats(access),
             zones,
         };
@@ -485,19 +497,9 @@ impl Board {
                         TableSlot::Choices,
                         &format!("第 {} 条 · {}", i + 1, signal(&clues[i])),
                     );
-                    // 第一排随时可选；选定第一位后才展开后两排。
-                    if i > 0 {
-                        z.when_field = Some(field.into());
-                    }
                     for n in 1..=4 {
                         let mut c = card(format!("dial-{n}"), format!("{}号", n));
-                        let mut choose = pick(kind, field, json!(n));
-                        choose.primary = i == 0;
-                        if i == 0 {
-                            choose.requires = vec!["second".into(), "third".into()];
-                            choose.hint = Some("再为第二、第三条线索各选一个不同的号码".into());
-                        }
-                        c.pick = Some(choose);
+                        c.value = Some(json!(n));
                         z.cards.push(c);
                     }
                     zones.push(z);
@@ -547,11 +549,8 @@ fn zone(id: &str, slot: TableSlot, label: &str) -> TableZone {
         id: id.into(),
         slot,
         label: label.into(),
-        when_field: None,
         count: None,
-        order_field: None,
         cards: vec![],
-        drops: None,
         tokens: None,
     }
 }
@@ -564,20 +563,7 @@ fn card(asset_id: String, alt: String) -> TableCard {
         detail: None,
         detail_placement: None,
         face_down: false,
-        pick: None,
-    }
-}
-fn pick(kind: &str, field: &str, value: Value) -> TablePick {
-    TablePick {
-        action_type: kind.into(),
-        field: field.into(),
-        value,
-        requires: vec![],
-        target_ids: vec![],
-        primary: true,
-        await_drop: None,
-        hint: None,
-        confirm: Some(true),
+        value: None,
     }
 }
 fn offer(kind: &str, label: &str, required: &[&str], properties: Value) -> AllowedAction {
@@ -623,7 +609,7 @@ fn sign_offer(
     ));
     let mut z = zone("proposal", TableSlot::Hand, "队内待签提案");
     let mut c = card(asset, label);
-    c.pick = Some(pick(kind, "revision", json!(revision)));
+    c.value = Some(json!(revision));
     z.cards.push(c);
     zones.push(z);
 }
