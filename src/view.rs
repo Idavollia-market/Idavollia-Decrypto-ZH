@@ -53,7 +53,7 @@ impl Board {
         }
         let instruction = match self.stage {
             Stage::Encrypt => {
-                "两台独立发报。加密员请按住私密底牌查看代码。收到线索的队员可以开始译码。"
+                "打开顶部工具箱 → 私密底牌，按住查看本队词板。加密员还可查看本轮代码盘。"
             }
             Stage::Decode => "两队各自解密。加密员回避，其余队员共同签认同一份答案。",
             Stage::Intercept => "翻查监听簿，根据对方本轮线索推测三位代码，全队签认。",
@@ -143,6 +143,11 @@ impl Board {
         let access = self.access(viewer);
         let mut allowed = Vec::new();
         let mut zones = self.stations();
+        // 只提示操作路径，代码和关键词留在按住查看的抽屉内。
+        if let Access::Player(i, t) = access && self.live() {
+            let what = if self.teams[t].encoder() == i { "词板与代码盘" } else { "本队词板" };
+            zones[t].label = format!("{} · 工具箱 → 私密底牌 · 按住看{what}", NAMES[t]);
+        }
         if let Access::Player(i, t) = access
             && let Some(task) = self.task(i, t)
         {
@@ -459,7 +464,10 @@ impl Board {
         let team = &self.teams[t];
         match task {
             Stage::Encrypt => {
-                actions.push(text_offer("send", "发出三条线索", 3, self.round));
+                let mut send = text_offer("send", "发出三条线索", 3, self.round);
+                send.payload_schema["properties"][FIELDS[0]]["description"] =
+                    json!("顶部工具箱 → 私密底牌，按住查看代码盘，再按顺序填写线索。");
+                actions.push(send);
                 actions.push(offer("silence", "漏报（发送空电报）", &[], json!({})));
             }
             Stage::Decode | Stage::Intercept => {

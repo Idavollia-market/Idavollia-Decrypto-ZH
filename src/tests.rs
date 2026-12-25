@@ -361,6 +361,13 @@ fn shows_visible_logbook_under_the_table_and_keeps_secrets_separate() {
         ]
     ));
     assert!(find_clue_cards(&before.ui_directives).is_none());
+    let layout = |v: &ProjectedView| serde_json::to_string(&v.ui_directives[0]).unwrap();
+    assert!(layout(&before).contains("按住看词板与代码盘"));
+    let teammate = board.teams[0].members.iter().copied().find(|i| *i != board.teams[0].encoder()).unwrap();
+    let team_view = board.project(&viewer(&board.seats[teammate].actor_id, ViewerAccess::Player));
+    assert!(layout(&team_view).contains("按住看本队词板"));
+    assert!(!layout(&team_view).contains("按住看词板与代码盘"));
+    assert!(!layout(&board.project(&viewer(encoder, ViewerAccess::Spectator))).contains("工具箱"));
 
     send_by(&mut board, 0, signal(["纸灯笼", "山脊", "柳叶"]), &mut rng);
     let decoder = board.teams[0].next_signer(Stage::Decode).unwrap();
